@@ -25,16 +25,17 @@ RUN pnpm build
 
 FROM node:20-bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-16 redis-server ca-certificates bash tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql redis-server ca-certificates bash tini \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # backend runtime
 COPY --from=build /app/backend/package.json /app/backend/package-lock.json ./backend/
 COPY --from=build /app/backend/node_modules ./backend/node_modules
 COPY --from=build /app/backend/dist ./backend/dist
-COPY --from=build /app/backend/src/adapters/persistence/schema.sql ./backend/src/adapters/persistence/schema.sql
-COPY --from=build /app/backend/src/adapters/persistence/schema.down.sql ./backend/src/adapters/persistence/schema.down.sql
-COPY --from=build /app/backend/src/adapters/persistence/migrations ./backend/src/adapters/persistence/migrations
+COPY --from=build /app/backend/src/adapters/persistence/schema.sql ./backend/dist/src/adapters/persistence/schema.sql
+COPY --from=build /app/backend/src/adapters/persistence/schema.down.sql ./backend/dist/src/adapters/persistence/schema.down.sql
+COPY --from=build /app/backend/src/adapters/persistence/migrations ./backend/dist/src/adapters/persistence/migrations
 
 # frontend runtime
 COPY --from=build /app/frontend/package.json /app/frontend/pnpm-lock.yaml ./frontend/
@@ -44,7 +45,7 @@ COPY --from=build /app/frontend/public ./frontend/public
 COPY --from=build /app/frontend/next.config.mjs ./frontend/next.config.mjs
 
 COPY docker/start.sh /app/start.sh
-RUN chmod +x /app/start.sh && mkdir -p /var/data/postgres /var/data/redis && chown -R postgres:postgres /var/data
+RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh && mkdir -p /var/data/postgres /var/data/redis && chown -R postgres:postgres /var/data
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

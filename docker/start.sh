@@ -15,24 +15,31 @@ export AUTH_GITHUB_CALLBACK_URL="${AUTH_GITHUB_CALLBACK_URL:-}"
 export NEXT_PUBLIC_ENABLE_MOCK_API="${NEXT_PUBLIC_ENABLE_MOCK_API:-false}"
 export NODE_ENV="${NODE_ENV:-production}"
 
+PG_BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -n1)"
+if [ -z "$PG_BIN" ]; then
+  echo "[error] PostgreSQL binaries not found" >&2
+  exit 1
+fi
+export PATH="$PG_BIN:$PATH"
+
 mkdir -p "$PGDATA" "$REDIS_DATA"
 
 # init postgres if needed
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
   echo "[init] initializing postgres"
   chown -R postgres:postgres "$DATA_DIR"
-  su -s /bin/bash postgres -c "/usr/lib/postgresql/16/bin/initdb -D '$PGDATA' --auth=trust --encoding=UTF8"
+  su -s /bin/bash postgres -c "initdb -D '$PGDATA' --auth=trust --encoding=UTF8"
   echo "host all all 127.0.0.1/32 trust" >> "$PGDATA/pg_hba.conf"
   echo "host all all ::1/128 trust" >> "$PGDATA/pg_hba.conf"
   echo "listen_addresses='127.0.0.1'" >> "$PGDATA/postgresql.conf"
   echo "port=5432" >> "$PGDATA/postgresql.conf"
-  su -s /bin/bash postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D '$PGDATA' -w start"
+  su -s /bin/bash postgres -c "pg_ctl -D '$PGDATA' -w start"
   su -s /bin/bash postgres -c "psql -v ON_ERROR_STOP=1 --username postgres <<'SQL'
 CREATE USER mergepilot WITH PASSWORD 'mergepilot';
 CREATE DATABASE mergepilot OWNER mergepilot;
 GRANT ALL PRIVILEGES ON DATABASE mergepilot TO mergepilot;
 SQL"
-  su -s /bin/bash postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D '$PGDATA' -m fast -w stop"
+  su -s /bin/bash postgres -c "pg_ctl -D '$PGDATA' -m fast -w stop"
 fi
 
 chown -R postgres:postgres "$PGDATA" "$REDIS_DATA"
@@ -41,12 +48,12 @@ echo "[start] redis"
 redis-server --dir "$REDIS_DATA" --appendonly yes --save 60 1 --bind 127.0.0.1 --port 6379 &
 
 echo "[start] postgres"
-su -s /bin/bash postgres -c "/usr/lib/postgresql/16/bin/postgres -D '$PGDATA' -c listen_addresses=127.0.0.1 -c port=5432" &
+su -s /bin/bash postgres -c "postgres -D '$PGDATA' -c listen_addresses=127.0.0.1 -c port=5432" &
 
 # wait for postgres
 echo "[wait] postgres"
 for i in $(seq 1 60); do
-  if su -s /bin/bash postgres -c "pg_isready -h 127.0.0.1 -p 5432 -d mergepilot" >/dev/null 2>&1; then
+  if su -s /bin/bash postgres -c "pg_isready -h 127.0.0.1 -p 5432 -d postgres" >/dev/null 2>&1; then
     break
   fi
   sleep 1
@@ -76,7 +83,7 @@ WEB_PID=$!
 term() {
   echo "[stop] shutting down"
   kill -TERM "$WEB_PID" "$WORKER_PID" "$API_PID" 2>/dev/null || true
-  su -s /bin/bash postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D '$PGDATA' -m fast stop" 2>/dev/null || true
+  su -s /bin/bash postgres -c "pg_ctl -D '$PGDATA' -m fast stop" 2>/dev/null || true
   redis-cli -h 127.0.0.1 shutdown nosave 2>/dev/null || true
 }
 trap term SIGTERM SIGINT
