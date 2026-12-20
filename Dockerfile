@@ -25,7 +25,7 @@ RUN pnpm build
 
 FROM node:20-bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql redis-server ca-certificates bash tini \
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql redis-server redis-tools ca-certificates bash tini \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -35,7 +35,6 @@ COPY --from=build /app/backend/node_modules ./backend/node_modules
 COPY --from=build /app/backend/dist ./backend/dist
 COPY --from=build /app/backend/src/adapters/persistence/schema.sql ./backend/dist/src/adapters/persistence/schema.sql
 COPY --from=build /app/backend/src/adapters/persistence/schema.down.sql ./backend/dist/src/adapters/persistence/schema.down.sql
-COPY --from=build /app/backend/src/adapters/persistence/migrations ./backend/dist/src/adapters/persistence/migrations
 
 # frontend runtime
 COPY --from=build /app/frontend/package.json /app/frontend/pnpm-lock.yaml ./frontend/
