@@ -6,10 +6,6 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/auth/session
     autoDeploy: true
-    disk:
-      name: mergepilot-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
