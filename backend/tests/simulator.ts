@@ -1,0 +1,5 @@
+import { decide } from '../src/domain/decision.js';import { builtInConfig,evaluateRules } from '../src/domain/rules.js';import type { GateResult,PullRequest } from '../src/domain/model.js';
+const pass:GateResult={verdict:'APPROVE',reasons:['fixture approve']};const fail:GateResult={verdict:'REJECT',reasons:['fixture reject']};
+const pr=(path:string):PullRequest=>({id:'fixture',repoId:'fixture',number:1,headSha:'sha',baseSha:'base',author:'fixture',title:'sample',state:'open',draft:false,changedFiles:[{path,status:'modified',additions:3,deletions:0}],additions:3,deletions:0,ciStatus:'green',mergeableState:'clean',status:'ANALYZING'});
+for(const [name,rules,safety,protectedHit] of [['auto merge',pass,pass,false],['split verdict',pass,fail,false],['blocked',fail,fail,false],['protected path',pass,pass,true]] as const){const p=pr(name==='protected path'?'.github/workflows/ci.yml':'README.md');const a=name==='auto merge'||name==='split verdict'?evaluateRules(p,builtInConfig):rules;console.log(`${name}: ${decide('NON_FUNCTIONAL',a,safety,protectedHit).outcome}`);}
+console.log(`stale sha simulation: ${pr('README.md').headSha==='different'?'CURRENT':'STALE'}`);

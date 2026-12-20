@@ -1,0 +1,17 @@
+import { XMLParser } from 'fast-xml-parser';
+import YAML from 'yaml';
+import { createHash } from 'node:crypto';
+import { builtInConfig, configSchema, type QueueConfig } from '../../domain/rules.js';
+import { ConfigError } from '../../shared/errors.js';
+export interface ConfigBlobReader { read(repoId:string,path:string):Promise<string|undefined>; }
+const protectedDefaults=builtInConfig.protected.paths;
+export class ConfigLoader {
+ private cache=new Map<string,QueueConfig>();
+ constructor(private reader:ConfigBlobReader){}
+ async load(repoId:string):Promise<QueueConfig>{try{const org=await this.first(repoId,['.github/.pr-queue.yml','.github/.pr-queue.yaml','.github/.pr-queue.json','.github/.pr-queue.xml']);const repo=await this.first(repoId,['.pr-queue.yml','.pr-queue.yaml','.pr-queue.json','.pr-queue.xml']);const key=createHash('sha256').update(`${org??''}\0${repo??''}`).digest('hex');const cached=this.cache.get(key);if(cached)return cached;const config=merge(builtInConfig,org?parseConfig(org):{},repo?parseConfig(repo):{});config.protected.paths=[...new Set([...protectedDefaults,...config.protected.paths])];const parsed=configSchema.parse(config);this.cache.set(key,parsed);return parsed;}catch(e){throw new ConfigError(e instanceof Error?e.message:String(e));}}
+ validate(input:unknown):QueueConfig{return configSchema.parse(input);}
+ private async first(repo:string,paths:string[]):Promise<string|undefined>{for(const path of paths){const value=await this.reader.read(repo,path);if(value!==undefined)return value;}return undefined;}
+}
+export function parseConfig(text:string):Partial<QueueConfig>{let raw:unknown;const trimmed=text.trim();try{if(trimmed.startsWith('<')){const document=new XMLParser({ignoreAttributes:true,parseTagValue:true,isArray:name=>['rule','item','path'].includes(name)}).parse(trimmed) as Record<string,unknown>;const root=Object.values(document)[0];raw=normalizeXml(root);}else raw=trimmed.startsWith('{')?JSON.parse(trimmed):YAML.parse(trimmed);}catch(e){throw new ConfigError(`Unable to parse configuration: ${e instanceof Error?e.message:String(e)}`);}return raw as Partial<QueueConfig>;}
+function normalizeXml(value:unknown):unknown{if(Array.isArray(value))return value.map(normalizeXml);if(!value||typeof value!=='object')return value;const object=value as Record<string,unknown>;const normalized=Object.fromEntries(Object.entries(object).map(([key,child])=>[key,normalizeXml(child)]));for(const key of ['paths','nonFunctionalPaths','rules'])if(normalized[key]!==undefined){const child=normalized[key];normalized[key]=Array.isArray(child)?child:child&&typeof child==='object'&&'item'in child?(child as {item:unknown}).item:child&&typeof child==='object'&&'path'in child?(child as {path:unknown}).path:child&&typeof child==='object'&&'rule'in child?(child as {rule:unknown}).rule:[child];}return normalized;}
+function merge(base:QueueConfig,...layers:Partial<QueueConfig>[]):QueueConfig{let result=structuredClone(base);for(const layer of layers){result={...result,...layer,classification:{...result.classification,...layer.classification},autoMerge:{...result.autoMerge,...layer.autoMerge,rules:[...(result.autoMerge?.rules??[]),...(layer.autoMerge?.rules??[])]},protected:{paths:[...(result.protected?.paths??[]),...(layer.protected?.paths??[])]},merge:{...result.merge,...layer.merge},llm:{...result.llm,...layer.llm,models:{...result.llm.models,...layer.llm?.models}}} as QueueConfig;}return result;}

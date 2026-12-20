@@ -1,0 +1,48 @@
+{
+  "name": "pr-merge-queue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/api/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/api/server.js",
+    "worker": "node dist/src/workers/worker.js",
+    "lint": "eslint src tests",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run tests/integration",
+    "test:api": "tsx tests/api-smoke.ts",
+    "db:migrate": "tsx src/adapters/persistence/migrate.ts",
+    "db:rollback": "tsx src/adapters/persistence/rollback.ts",
+    "simulate": "tsx tests/simulator.ts"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.5.1",
+    "@fastify/swagger-ui": "^5.2.2",
+    "bullmq": "^5.34.3",
+    "dotenv": "^16.4.7",
+    "fast-xml-parser": "^4.5.3",
+    "fastify": "^5.2.1",
+    "fastify-raw-body": "^6.0.3",
+    "ioredis": "^5.4.2",
+    "pino": "^9.6.0",
+    "postgres": "^3.4.5",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.2",
+    "zod-to-json-schema": "^3.24.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@types/node": "^22.13.4",
+    "eslint": "^9.19.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.0",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,15 @@
+import type { ChangedFile, GateResult, PullRequest } from '../domain/model.js';
+export interface GitHubPort { listPullRequests(repo: RepoRef): Promise<PullRequest[]>; getPullRequest(repo: RepoRef, number: number): Promise<PullRequest>; listFiles(repo: RepoRef, number: number): Promise<ChangedFile[]>; getChecks(repo: RepoRef, sha: string): Promise<'green'|'failing'|'pending'|'unknown'>; getApprovalCount(repo:RepoRef,number:number):Promise<number>; branchProtectionSatisfied(repo:RepoRef,branch:string,sha:string,number:number):Promise<boolean>; merge(repo: RepoRef, number: number, expectedSha: string, method: string): Promise<void>; updateBranch(repo: RepoRef, number: number): Promise<void>; comment(repo: RepoRef, number: number, body: string): Promise<void>; checkRun(repo: RepoRef, sha: string, name: string, conclusion: string, summary: string): Promise<void>; }
+export interface RepoRef { id: string; owner: string; name: string; installationId: number; defaultBranch: string; paused: boolean; }
+export interface LlmPort { complete<T>(input: {task:string;repoId?:string; promptVersion:string; system:string; user:string; schema:{parse(value:unknown):T}; jsonSchema?:Record<string,unknown>; model:string; maxTokens?:number}): Promise<{value:T; model:string; tokens:number; cost:number; latencyMs:number}>; }
+export interface LlmBudgetPort {
+ execute<T>(repoId:string,budget:number,tokenBudget:number,operation:()=>Promise<{value:T;tokens:number;cost:number}>):Promise<{value:T;tokens:number;cost:number;exceededBudget:boolean}>;
+}
+export interface RepoPort { getPullRequest(id:string):Promise<PullRequest|undefined>; savePullRequest(pr:PullRequest):Promise<void>; getRepo(id:string):Promise<RepoRef|undefined>; saveAnalysis(input: AnalysisRecord):Promise<void>; saveDecision(input: DecisionRecord):Promise<void>; saveMergePlan(repoId:string,plan:unknown):Promise<string>; createReviewItem(input:{prId?:string;planId?:string;headSha?:string;queue:string}):Promise<void>; invalidateStaleReviews(prId:string,headSha:string):Promise<void>; countMergesLastHour(repoId:string):Promise<number>; appendAudit(input: AuditRecord):Promise<void>; saveWebhook(deliveryId:string,event:string,payload:unknown):Promise<boolean>; }
+export interface AnalysisRecord { prId:string; headSha:string; kind:string; result:unknown; model?:string; promptVersion?:string; tokens?:number; cost?:number; latencyMs?:number; }
+export interface DecisionRecord { prId:string; headSha:string; rulesVerdict:string; llmVerdict:string; outcome:string; reasons:unknown; }
+export interface AuditRecord { actor:string; action:string; entity:string; entityId:string; before?:unknown; after?:unknown; }
+export interface QueuePort { enqueue(queue:string, data:{id:string;headSha?:string}, opts?:{delay?:number}):Promise<void>; }
+export interface ConfigPort { load(repoId:string):Promise<unknown>; validate(input:unknown):unknown; }
+export interface NotifierPort { alert(repo:RepoRef, type:string, message:string, pr?:{number:number;headSha:string}):Promise<void>; }
+export interface RuleEnginePort { evaluate(pr:PullRequest, config:unknown):GateResult; }

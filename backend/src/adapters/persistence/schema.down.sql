@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS llm_usage;
+DROP TABLE IF EXISTS webhook_deliveries;
+DROP TABLE IF EXISTS review_items;
+DROP TABLE IF EXISTS decisions;
+DROP TABLE IF EXISTS merge_plans;
+DROP TABLE IF EXISTS pr_analyses;
+DROP TABLE IF EXISTS pull_requests;
+DROP TABLE IF EXISTS repositories;
