@@ -20,7 +20,8 @@ if wait>0 then return wait end
 redis.call('SET',KEYS[1],now+interval,'PX',interval*2)
 return 0`;
 const waitForNvidiaRequestSlot=async()=>{const interval=Math.ceil(60_000/env.NVIDIA_REQUESTS_PER_MINUTE);for(;;){const wait=Number(await connection.eval(nvidiaRequestSlotScript,1,'pr-merge-queue:nvidia:request-slot',interval));if(!Number.isFinite(wait)||wait<0)throw new Error('Invalid NVIDIA request slot delay returned by Redis.');if(wait===0)return;await new Promise<void>(resolve=>setTimeout(resolve,wait));}};
-const repos=new PostgresRepo(),github=new GitHubClient(env.GITHUB_APP_ID??'',env.GITHUB_PRIVATE_KEY??''),llm=new NvidiaAdapter(env.NVIDIA_API_KEY,{'*':env.LLM_BUDGET_USD_PER_REPO},env.LLM_TOKEN_BUDGET_PER_REPO,new PostgresLlmBudget(),env.NVIDIA_INPUT_USD_PER_MILLION_TOKENS,env.NVIDIA_OUTPUT_USD_PER_MILLION_TOKENS,waitForNvidiaRequestSlot),queue=new BullQueueAdapter(),notifier=new GitHubNotifier(github,repos);
+const fallbackModels=env.NVIDIA_FALLBACK_MODELS.split(',').map(s=>s.trim()).filter(Boolean);
+const repos=new PostgresRepo(),github=new GitHubClient(env.GITHUB_APP_ID??'',env.GITHUB_PRIVATE_KEY??''),llm=new NvidiaAdapter(env.NVIDIA_API_KEY,{'*':env.LLM_BUDGET_USD_PER_REPO},env.LLM_TOKEN_BUDGET_PER_REPO,new PostgresLlmBudget(),env.NVIDIA_INPUT_USD_PER_MILLION_TOKENS,env.NVIDIA_OUTPUT_USD_PER_MILLION_TOKENS,waitForNvidiaRequestSlot,fallbackModels),queue=new BullQueueAdapter(),notifier=new GitHubNotifier(github,repos);
 const config=new ConfigLoader({read:async(repoId,path)=>{const repository=await repos.getRepo(repoId);return repository?github.getFileContent(repository,path):undefined;}});
 const fresh=async(id:string,headSha?:string)=>{if(!headSha)return true;const pr=await repos.getPullRequest(id);return Boolean(pr&&pr.headSha===headSha);};
 const processors:Record<string,(job:any)=>Promise<unknown>>={

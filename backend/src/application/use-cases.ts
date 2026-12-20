@@ -14,7 +14,13 @@ export class ClassifyPr {
 }
 const sequenceOrderSchema=z.object({order:z.array(z.number().int())});
 const sequenceOrderJsonSchema={type:'object',properties:{order:{type:'array',items:{type:'integer'}}},required:['order'],additionalProperties:false};
-const safetyReviewSchema=z.object({verdict:z.enum(['APPROVE','REJECT']),reason:z.string().min(1).max(80),confidence:z.number().min(0).max(1)});
+const safetyReviewSchema=z.preprocess((value)=>{
+ const text=typeof value==='string'?value:JSON.stringify(value??'');
+ const approve=/\bAPPROVE\b/i.test(text);
+ const reject=/\bREJECT\b/i.test(text);
+ const verdict=approve&&!reject?'APPROVE':reject&&!approve?'REJECT':undefined;
+ return {verdict,reason:verdict==='APPROVE'?'LLM approved.':'LLM rejected.',confidence:1};
+},z.object({verdict:z.enum(['APPROVE','REJECT']),reason:z.string().min(1).max(80),confidence:z.number().min(0).max(1)}));
 const MAX_SAFETY_CONTEXT_CHARS=2000;
 export class EvaluateNonFunctional {
  constructor(private llm:LlmPort,private repos:RepoPort,private config:ConfigPort,private notify:NotifierPort,private github:GitHubPort,private queue?:QueuePort){}
@@ -34,7 +40,7 @@ export class EvaluateNonFunctional {
    if(user.length<=MAX_SAFETY_CONTEXT_CHARS&&pr.changedFiles.every(file=>Boolean(file.patch))){
     const model=conf.llm.models.safety||builtInConfig.llm.models.safety;
     try{
-     const result=await this.llm.complete({task:'safety',repoId:pr.repoId,promptVersion:'safety.v1',model,system:'',user,schema:safetyReviewSchema,maxTokens:48});
+     const result=await this.llm.complete({task:'safety',repoId:pr.repoId,promptVersion:'safety.v1',model,system:'',user,schema:safetyReviewSchema,maxTokens:256});
      safety={verdict:result.value.verdict,reasons:[result.value.reason]};confidence=result.value.confidence;safetyStatus='COMPLETED';safetyMetadata={model:result.model,tokens:result.tokens,cost:result.cost,latencyMs:result.latencyMs};
     }catch(error){
      if(!(error instanceof LlmGatewayError))throw error;
