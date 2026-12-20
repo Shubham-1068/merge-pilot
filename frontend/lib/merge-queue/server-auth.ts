@@ -86,6 +86,26 @@ export function getStateCookie(request: NextRequest): string | undefined {
   return request.cookies.get(STATE_COOKIE)?.value
 }
 
+export function getPublicOrigin(request: NextRequest): string {
+  const configured = process.env.AUTH_GITHUB_CALLBACK_URL
+  if (configured) {
+    try {
+      return new URL(configured).origin
+    } catch {
+      // fall through to request headers
+    }
+  }
+  const forwardedHost = request.headers.get("x-forwarded-host")
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https"
+  if (forwardedHost) return `${forwardedProto}://${forwardedHost.split(",")[0]!.trim()}`
+  const host = request.headers.get("host")
+  if (host && !host.startsWith("0.0.0.0") && !host.startsWith("127.0.0.1")) {
+    const proto = request.nextUrl.protocol === "https:" ? "https" : (forwardedProto || "http")
+    return `${proto}://${host}`
+  }
+  return request.nextUrl.origin
+}
+
 export function clearAuthCookies(response: NextResponse) {
   for (const name of [SESSION_COOKIE, STATE_COOKIE]) {
     response.cookies.set(name, "", {

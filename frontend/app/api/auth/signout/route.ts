@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
-import { clearAuthCookies } from "@/lib/merge-queue/server-auth"
+import { clearAuthCookies, getPublicOrigin } from "@/lib/merge-queue/server-auth"
 
 export function GET(request: NextRequest) {
-  const response = NextResponse.redirect(new URL("/auth/login", request.url))
+  const response = NextResponse.redirect(new URL("/auth/login", getPublicOrigin(request)))
   clearAuthCookies(response)
   return response
 }
