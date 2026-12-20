@@ -6,23 +6,31 @@ import { useTheme } from "next-themes"
 
 export function ThemeToggle() {
   const [mounted, setMounted] = React.useState(false)
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
 
   React.useEffect(() => {
     setMounted(true)
   }, [])
 
   if (!mounted) {
-    return null
+    return (
+      <button type="button" aria-hidden="true" className="rounded-full p-2">
+        <Sun className="h-5 w-5 text-muted-foreground" />
+      </button>
+    )
   }
+
+  const isDark = resolvedTheme === "dark"
 
   return (
     <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      className="relative p-2 hover:bg-gray-100 dark:hover:bg-[#1F1F23] rounded-full transition-colors"
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className="relative rounded-full p-2 transition-colors hover:bg-accent"
     >
-      <Sun className="h-5 w-5 text-gray-600 dark:text-gray-300 transition-all dark:hidden" />
-      <Moon className="h-5 w-5 text-gray-600 dark:text-gray-300 transition-all hidden dark:block" />
+      <Sun className={`h-5 w-5 text-muted-foreground transition-all ${isDark ? "hidden" : "block"}`} />
+      <Moon className={`h-5 w-5 text-muted-foreground transition-all ${isDark ? "block" : "hidden"}`} />
       <span className="sr-only">Toggle theme</span>
     </button>
   )

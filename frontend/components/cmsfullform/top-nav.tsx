@@ -1,8 +1,7 @@
 "use client"
 
-import { Menu, Search, Settings, Github, ChevronDown, Home, LogOut } from "lucide-react"
+import { Menu, Settings, Github, ChevronDown, Home, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -12,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { GlobalSearch } from "@/components/global-search"
 import { ThemeToggle } from "../theme-toggle"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -64,25 +64,10 @@ export default function TopNav() {
         </nav>
       </div>
 
-      {/* Center - Search (hidden on mobile) */}
-      <div className="hidden md:flex flex-1 max-w-md mx-4">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            type="search"
-            placeholder="Search..."
-            className="h-10 border-border bg-secondary pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-primary"
-          />
-        </div>
-      </div>
+      <GlobalSearch />
 
       {/* Right side - Actions and Profile */}
-      <div className="flex items-center space-x-2">
-        {/* Mobile Search */}
-        <Button variant="ghost" size="sm" className="md:hidden p-2">
-          <Search className="h-4 w-4" />
-        </Button>
-
+      <div className="flex shrink-0 items-center gap-2">
         {/* Theme Toggle */}
         <ThemeToggle />
 
@@ -94,7 +79,7 @@ export default function TopNav() {
         {/* Profile Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="flex items-center space-x-2 p-2">
+            <Button variant="ghost" aria-label="Open session menu" className="flex items-center gap-2 rounded-md px-2 py-1.5">
               <Avatar className="h-8 w-8">
                 <AvatarFallback>
                   <Github className="h-4 w-4" />
@@ -112,8 +97,8 @@ export default function TopNav() {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link href="/settings"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="text-red-600">
-              <a href="/api/auth/signout"><LogOut className="mr-2 h-4 w-4" />Sign out</a>
+            <DropdownMenuItem asChild className="text-destructive focus:text-destructive">
+              <a href="/api/auth/signout" className="flex items-center gap-2"><LogOut className="h-4 w-4" />Sign out</a>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -88,8 +88,9 @@ function mapQueuePr(row: QueuePullRequestRow, plan: QueueResponse["plan"]): Queu
     status: row.status,
     positionReason: plan?.rationale[String(row.number)],
     filesChanged: Array.isArray(row.changed_files) ? row.changed_files.length : 0,
+    changedFiles: Array.isArray(row.changed_files) ? row.changed_files.map((f: any) => String(f.path ?? f ?? "")) : [],
     linesChanged: row.additions + row.deletions,
-    createdAt: undefined,
+    createdAt: row.created_at ?? undefined,
     ciStatus: row.ci_status,
     mergeableState: row.mergeable_state,
   }
@@ -154,6 +155,9 @@ export const queueApi = {
   },
   async getQueue(repoId: string) {
     return mapQueue(await request<QueueResponse>(`${repoPath(repoId)}/queue`))
+  },
+  async getAutoMerges(repoId: string) {
+    return (await request<QueuePullRequestRow[]>(`${repoPath(repoId)}/auto-merges`)).map((row) => mapQueuePr(row, null))
   },
   async getReviews(repoId: string) {
     const queues: ReviewQueue[] = ["PLAN", "SPLIT_VERDICT", "BLOCKED"]

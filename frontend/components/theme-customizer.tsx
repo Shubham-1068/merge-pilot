@@ -84,8 +84,8 @@ const defaultConfig: ThemeConfig = {
     light: {
       background: "0 0% 100%",
       foreground: "222.2 84% 4.9%",
-      primary: "222.2 47.4% 11.2%",
-      primaryForeground: "210 40% 98%",
+      primary: "213 94% 55%",
+      primaryForeground: "0 0% 100%",
       secondary: "210 40% 96%",
       secondaryForeground: "222.2 84% 4.9%",
       accent: "210 40% 96%",
@@ -94,7 +94,7 @@ const defaultConfig: ThemeConfig = {
       mutedForeground: "215.4 16.3% 46.9%",
       border: "214.3 31.8% 91.4%",
       input: "214.3 31.8% 91.4%",
-      ring: "222.2 84% 4.9%",
+      ring: "213 94% 55%",
       card: "0 0% 100%",
       cardForeground: "222.2 84% 4.9%",
       menuText: "222.2 84% 4.9%",
@@ -106,8 +106,8 @@ const defaultConfig: ThemeConfig = {
     dark: {
       background: "240 10% 3.9%",
       foreground: "0 0% 98%",
-      primary: "0 0% 98%",
-      primaryForeground: "240 5.9% 10%",
+      primary: "213 94% 55%",
+      primaryForeground: "0 0% 100%",
       secondary: "240 3.7% 15.9%",
       secondaryForeground: "0 0% 98%",
       accent: "240 3.7% 15.9%",
@@ -116,7 +116,7 @@ const defaultConfig: ThemeConfig = {
       mutedForeground: "240 5% 64.9%",
       border: "240 3.7% 15.9%",
       input: "240 3.7% 15.9%",
-      ring: "240 4.9% 83.9%",
+      ring: "213 94% 55%",
       card: "240 10% 3.9%",
       cardForeground: "0 0% 98%",
       menuText: "0 0% 98%",
@@ -144,7 +144,7 @@ const defaultConfig: ThemeConfig = {
 }
 
 export function ThemeCustomizer() {
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [config, setConfig] = useState<ThemeConfig>(defaultConfig)
@@ -265,20 +265,20 @@ export function ThemeCustomizer() {
     setConfig(finalConfig)
 
     // Apply theme immediately
-    const isDark = theme === "dark"
+    const isDark = resolvedTheme === "dark"
     applyThemeColors(finalConfig, isDark)
 
     // Apply menu state
     if (typeof window !== "undefined" && (window as any).setMenuStateFromCustomizer) {
       ;(window as any).setMenuStateFromCustomizer(finalConfig.menuState)
     }
-  }, [mounted, theme, applyThemeColors])
+  }, [mounted, resolvedTheme, applyThemeColors])
 
   // Apply theme changes when config changes (but not on theme toggle)
   useEffect(() => {
     if (!mounted) return
 
-    const isDark = theme === "dark"
+    const isDark = resolvedTheme === "dark"
     applyThemeColors(config, isDark)
 
     // Apply menu state
@@ -291,7 +291,7 @@ export function ThemeCustomizer() {
   useEffect(() => {
     if (!mounted) return
 
-    const isDark = theme === "dark"
+    const isDark = resolvedTheme === "dark"
     const colors = isDark ? config.colors.dark : config.colors.light
     const root = document.documentElement
 
@@ -329,7 +329,7 @@ export function ThemeCustomizer() {
             `.sidebar-section-label { color: hsl(${colors.menuSectionLabel || colors.mutedForeground}) !important; }`,
           ) || ""
     }
-  }, [theme, mounted, config.colors])
+  }, [resolvedTheme, mounted, config.colors])
 
   const handleSave = () => {
     localStorage.setItem("theme-config", JSON.stringify(config))
@@ -359,7 +359,7 @@ export function ThemeCustomizer() {
 
   // Fast theme toggle
   const handleDarkModeToggle = () => {
-    setTheme(theme === "dark" ? "light" : "dark")
+    setTheme(resolvedTheme === "dark" ? "light" : "dark")
   }
 
   // Convert HSL to hex for color input with proper error handling
@@ -597,7 +597,7 @@ export function ThemeCustomizer() {
                 {/* Dark Mode Toggle */}
                 <div className="flex items-center justify-between">
                   <Label className="font-medium">Dark Mode</Label>
-                  <Switch checked={theme === "dark"} onCheckedChange={handleDarkModeToggle} />
+                  <Switch checked={resolvedTheme === "dark"} onCheckedChange={handleDarkModeToggle} />
                 </div>
 
                 {/* Color Mode Toggle */}

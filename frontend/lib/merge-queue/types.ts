@@ -50,6 +50,7 @@ export interface QueuePullRequestRow {
   ci_status: string
   mergeable_state: string
   status: PrStatus
+  created_at?: string | null
   position: number | null
   batch: number | null
   body?: string | null
@@ -263,6 +264,7 @@ export interface QueuePullRequest {
   positionReason?: string
   filesChanged: number
   linesChanged: number
+  changedFiles: string[]
   createdAt?: string
   ciStatus: string
   mergeableState: string

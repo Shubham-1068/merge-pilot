@@ -3,7 +3,6 @@
 import type { ReactNode } from "react"
 import Sidebar from "./sidebar"
 import TopNav from "./top-nav"
-import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 import { ThemeCustomizer } from "../theme-customizer"
 
@@ -12,7 +11,6 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const { theme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const [menuState, setMenuState] = useState<"full" | "collapsed" | "hidden">("full")
   const [isHovered, setIsHovered] = useState(false)
@@ -70,7 +68,7 @@ export default function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className={`dark flex h-screen bg-background text-foreground`}>
+    <div className="flex h-screen bg-background text-foreground">
       <Sidebar />
       <div
         className="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out"

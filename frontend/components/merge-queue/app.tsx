@@ -9,7 +9,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities"
 import {
   Activity, AlertCircle, ArrowUpRight, Check, Clock3, FileCode2, GitMerge,
-  GitPullRequest, GripVertical, History, Inbox, ListChecks, Loader2, Pause,
+  GitPullRequest, GripVertical, History, Inbox, ListChecks, Loader2, LogOut, Pause,
   Play, RefreshCw, Search, Settings2, ShieldCheck,
 } from "lucide-react"
 import { queueApi, ApiError } from "@/lib/merge-queue/api"
@@ -44,6 +44,9 @@ type RescoreProgress = {
   phase: "queued" | "complete"
 }
 
+const READY_STATUSES = new Set(["AUTO_MERGE_APPROVED", "MERGING", "MERGED"])
+const REVIEW_STATUSES = new Set(["RECEIVED", "CLASSIFIED", "ANALYZING", "AWAITING_REVIEW", "BLOCKED", "STALE"])
+
 const navigation: { id: Panel; label: string; icon: typeof Inbox }[] = [
   { id: "queue", label: "Queue", icon: Inbox },
   { id: "review", label: "Review", icon: ListChecks },
@@ -75,6 +78,12 @@ export default function MergeQueueApp({ initialPanel = "queue" }: { initialPanel
     enabled: !!repoId,
     refetchInterval: rescoreProgress?.repoId === repoId && rescoreProgress.phase === "queued" ? 2_000 : 15_000,
   })
+  const autoMerges = useQuery({
+    queryKey: ["auto-merges", repoId],
+    queryFn: () => queueApi.getAutoMerges(repoId),
+    enabled: !!repoId,
+    refetchInterval: rescoreProgress?.repoId === repoId && rescoreProgress.phase === "queued" ? 2_000 : 15_000,
+  })
   const reviews = useQuery({
     queryKey: ["reviews", repoId],
     queryFn: () => queueApi.getReviews(repoId),
@@ -95,6 +104,7 @@ export default function MergeQueueApp({ initialPanel = "queue" }: { initialPanel
   const refreshRepository = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["repos"] }),
     queryClient.invalidateQueries({ queryKey: ["queue", repoId] }),
+    queryClient.invalidateQueries({ queryKey: ["auto-merges", repoId] }),
     queryClient.invalidateQueries({ queryKey: ["reviews", repoId] }),
     queryClient.invalidateQueries({ queryKey: ["activity", repoId] }),
   ])
@@ -241,7 +251,9 @@ export default function MergeQueueApp({ initialPanel = "queue" }: { initialPanel
           {repo.paused && <Badge variant="outline"><Pause className="mr-1 size-3" />Paused</Badge>}
           {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_ENABLE_MOCK_API === "true" &&
             <Badge variant="destructive">Mock data · read only</Badge>}
-          <a className="text-sm text-muted-foreground hover:text-foreground" href="/api/auth/signout">Sign out</a>
+          <Button asChild variant="outline" size="sm" className="ml-1">
+            <a href="/api/auth/signout"><LogOut className="mr-2 size-4" />Sign out</a>
+          </Button>
         </div>
       </header>
 
@@ -270,6 +282,7 @@ export default function MergeQueueApp({ initialPanel = "queue" }: { initialPanel
           <QueuePanel
             repo={repo}
             data={queue.data}
+            autoMerges={autoMerges.data ?? []}
             reviews={reviews.data ?? []}
             reviewsError={reviews.error}
             onReviewsRetry={() => reviews.refetch()}
@@ -310,12 +323,13 @@ export default function MergeQueueApp({ initialPanel = "queue" }: { initialPanel
 }
 
 function QueuePanel({
-  repo, data, reviews, reviewsError, onReviewsRetry, activity, activityLoading,
+  repo, data, autoMerges, reviews, reviewsError, onReviewsRetry, activity, activityLoading,
   activityError, planReview, isRescoring, onSelectPr, onConfirm, onRefresh, onActivityRetry,
   onQueueRetry,
 }: {
   repo: Repository
   data: QueueData | undefined
+  autoMerges: QueuePullRequest[]
   reviews: ReviewItem[]
   reviewsError: unknown
   onReviewsRetry: () => void
@@ -346,9 +360,18 @@ function QueuePanel({
   const allPlanNumbers = plan?.orderedPrNumbers ?? []
   const orderSignature = allPlanNumbers.join(",")
   const reorderedNumbers = editingOrder ? order : allPlanNumbers
-  const orderedPullRequests = reorderedNumbers.map((number) => byNumber.get(number)).filter((pr): pr is QueuePullRequest => !!pr)
-  const readyCount = pullRequests.filter((pr) => pr.status === "AUTO_MERGE_APPROVED").length
+  const orderedPullRequests = filter === "ready"
+    ? autoMerges
+    : reorderedNumbers.map((number) => byNumber.get(number)).filter((pr): pr is QueuePullRequest => !!pr)
+  const readyCount = autoMerges.length
   const reviewCount = reviews.filter((item) => item.status === "open").length
+  const searchTerm = search.trim().toLowerCase()
+  const visibleNumbers = new Set(
+    orderedPullRequests
+      .filter((pr) => (filter === "ready" || matchesFilter(pr, filter, reviews)) && `${pr.number} ${pr.title} ${pr.author}`.toLowerCase().includes(searchTerm))
+      .map((pr) => pr.number),
+  )
+  const visiblePullRequests = orderedPullRequests.filter((pr) => visibleNumbers.has(pr.number))
   useLayoutEffect(() => {
     const previous = rowPositions.current
     const next = new Map<number, number>()
@@ -440,18 +463,18 @@ function QueuePanel({
       {plan?.status && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">Plan status</span><Badge variant="secondary">{plan.status}</Badge>{plan.version !== null && <span className="text-muted-foreground">Version {plan.version}</span>}{plan.createdAt && <span className="text-muted-foreground">Created {formatTime(plan.createdAt)}</span>}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Auto-merge approved" value={readyCount} detail="PRs in this queue" icon={<Check className="size-4" />} />
+        <MetricCard label="Auto-merge approved" value={readyCount} detail="from backend history" icon={<Check className="size-4" />} />
         <MetricCard label="Open review items" value={reviewCount} detail="all review queues" icon={<AlertCircle className="size-4" />} />
         <MetricCard label="Average wait" value={averageWait === null ? "Unavailable" : formatDuration(averageWait)} detail="only where creation time exists" icon={<Clock3 className="size-4" />} />
         <MetricCard label="Pull requests" value={pullRequests.length} detail={`${batchList.length} planned batches`} icon={<GitPullRequest className="size-4" />} />
       </div>
       {Boolean(reviewsError) && <ErrorState message={reviewsError} onRetry={onReviewsRetry} />}
 
-      {planReview && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/20 bg-primary/5 px-4 py-3">
+      {planReview && filter !== "ready" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/20 bg-primary/5 px-4 py-3">
         <p className="text-sm">An open plan review is available. Reorder submits the complete PR-number order; approval is a separate action.</p>
         <Button size="sm" variant="outline" onClick={editingOrder ? () => setEditingOrder(false) : startPlanOrder}>{editingOrder ? "Cancel reorder" : "Edit order"}</Button>
       </div>}
-      {editingOrder && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-3 text-sm">
+      {editingOrder && filter !== "ready" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-3 text-sm">
         <span>Drag pull requests within their current batch.</span>
         <Button size="sm" onClick={() => reorder.mutate()} disabled={reorder.isPending || order.length !== allPlanNumbers.length || new Set(order).size !== allPlanNumbers.length}>
           {reorder.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Save order
@@ -464,7 +487,7 @@ function QueuePanel({
         <Card>
           <CardHeader className="gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><CardTitle className="text-lg">In the queue</CardTitle><p className="mt-1 text-sm text-muted-foreground">Plan order and PR status reflect the latest backend response.</p></div>
+              <div><CardTitle className="text-lg">In the queue</CardTitle><p className="mt-1 text-sm text-muted-foreground">{filter === "ready" ? "Auto-approved and merged PRs from backend history." : "Plan order and PR status reflect the latest backend response."}</p></div>
               <div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a pull request" aria-label="Search pull requests" className="w-full pl-9 sm:w-56" /></div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
@@ -475,32 +498,35 @@ function QueuePanel({
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            {!plan?.id ? <EmptyState title="No current merge plan." detail="A plan will appear after the backend worker processes the repository queue." /> :
-              !pullRequests.length ? <EmptyState title="No open pull requests." detail="The backend returned no pull requests for this queue." /> :
-                <div className="flex flex-col gap-5">
-                  {batchList.map((batch) => {
-                    const numberOrder = editingOrder
-                      ? reorderedNumbers.filter((number) => batch.pullRequests.some((pr) => pr.number === number))
-                      : batch.pullRequests.map((pr) => pr.number)
-                    const rows = numberOrder
-                      .map((number) => byNumber.get(number))
-                      .filter((pr): pr is QueuePullRequest => !!pr)
-                      .filter((pr) => matchesFilter(pr, filter) && `${pr.number} ${pr.title} ${pr.author}`.toLowerCase().includes(search.toLowerCase()))
-                    if (!rows.length) return null
-                    return <section key={batch.id}>
-                      <h2 className="mb-2 text-sm font-semibold">{batch.label}</h2>
-                      {editingOrder
-                        ? <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => handleDragEnd(event, rows)}>
-                            <SortableContext items={rows.map((pr) => String(pr.number))} strategy={verticalListSortingStrategy}>
-                              <div className="flex flex-col gap-2">{rows.map((pr) => <div key={pr.id} ref={(element) => { if (element) rowElements.current.set(pr.number, element); else rowElements.current.delete(pr.number) }} className="queue-flip-row"><SortablePrRow pr={pr} editable onSelect={() => onSelectPr(pr.id)} /></div>)}</div>
-                            </SortableContext>
-                          </DndContext>
-                        : <div className="flex flex-col gap-2">{rows.map((pr) => <div key={pr.id} ref={(element) => { if (element) rowElements.current.set(pr.number, element); else rowElements.current.delete(pr.number) }} className="queue-flip-row"><SortablePrRow pr={pr} editable={false} onSelect={() => onSelectPr(pr.id)} /></div>)}</div>}
-                    </section>
-                  })}
-                </div>}
+            {filter === "ready" && !autoMerges.length ? <EmptyState title="No auto-approved pull requests." detail="Approved and merged PRs appear here after the backend records an AUTO_MERGE decision." /> :
+              filter !== "ready" && !plan?.id ? <EmptyState title="No current merge plan." detail="A plan will appear after the backend worker processes the repository queue." /> :
+              filter !== "ready" && !pullRequests.length ? <EmptyState title="No open pull requests." detail="The backend returned no pull requests for this queue." /> :
+              !visibleNumbers.size ? <EmptyState title="No pull requests match this view." detail="Try another filter or clear the search." /> :
+              filter === "ready"
+                ? <div className="flex flex-col gap-2">{visiblePullRequests.map((pr) => <div key={pr.id} className="queue-flip-row"><SortablePrRow pr={pr} editable={false} onSelect={() => onSelectPr(pr.id)} /></div>)}</div>
+                : <div className="flex flex-col gap-5">
+                    {batchList.map((batch) => {
+                      const numberOrder = editingOrder
+                        ? reorderedNumbers.filter((number) => batch.pullRequests.some((pr) => pr.number === number))
+                        : batch.pullRequests.map((pr) => pr.number)
+                      const rows = numberOrder
+                        .map((number) => byNumber.get(number))
+                        .filter((pr): pr is QueuePullRequest => !!pr && visibleNumbers.has(pr.number))
+                      if (!rows.length) return null
+                      return <section key={batch.id}>
+                        <h2 className="mb-2 text-sm font-semibold">{batch.label}</h2>
+                        {editingOrder
+                          ? <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => handleDragEnd(event, rows)}>
+                              <SortableContext items={rows.map((pr) => String(pr.number))} strategy={verticalListSortingStrategy}>
+                                <div className="flex flex-col gap-2">{rows.map((pr) => <div key={pr.id} ref={(element) => { if (element) rowElements.current.set(pr.number, element); else rowElements.current.delete(pr.number) }} className="queue-flip-row"><SortablePrRow pr={pr} editable onSelect={() => onSelectPr(pr.id)} /></div>)}</div>
+                              </SortableContext>
+                            </DndContext>
+                          : <div className="flex flex-col gap-2">{rows.map((pr) => <div key={pr.id} ref={(element) => { if (element) rowElements.current.set(pr.number, element); else rowElements.current.delete(pr.number) }} className="queue-flip-row"><SortablePrRow pr={pr} editable={false} onSelect={() => onSelectPr(pr.id)} /></div>)}</div>}
+                      </section>
+                    })}
+                  </div>}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-              <span>{pullRequests.length} pull requests returned</span>
+              <span>{filter === "ready" ? `${autoMerges.length} auto-approved pull requests` : `${pullRequests.length} pull requests returned`}</span>
               <Button variant="ghost" size="sm" onClick={onQueueRetry}>Refresh queue</Button>
             </div>
           </CardContent>
@@ -590,18 +616,28 @@ function ReviewCard({ item, onSelect, onConfirm }: {
 
 function ActivityPanel({ events }: { events: ActivityEvent[] }) {
   const [filter, setFilter] = useState("all")
+  const [search, setSearch] = useState("")
   const filtered = events.filter((event) => {
-    if (filter === "all") return true
-    const searchable = `${event.action} ${event.entity} ${JSON.stringify(event.after ?? "")}`.toLowerCase()
-    return searchable.includes(filter)
+    const haystack = `${event.action} ${event.entity} ${event.actor} ${event.entityId} ${JSON.stringify(event.after ?? "")} ${JSON.stringify(event.before ?? "")}`.toLowerCase()
+    const matchesFilter = filter === "all" ? true : haystack.includes(filter)
+    const term = search.trim().toLowerCase()
+    const matchesSearch = !term || haystack.includes(term)
+    return matchesFilter && matchesSearch
   })
   return <div className="flex flex-col gap-6">
-    <PageHeading eyebrow="Audit log" title="Activity" description="A bounded, newest-first audit feed. Filters apply only to the 500 events returned by the backend." />
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter activity">
-      {[["all", "All"], ["merge", "Merge"], ["review", "Review"], ["blocked", "Blocked"], ["plan", "Plan"], ["config", "Config"]].map(([value, label]) =>
-        <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{label}</Button>)}
+    <PageHeading eyebrow="Audit log" title="Activity" description="A bounded, newest-first audit feed. Search and filters apply to the 500 events returned by the backend." />
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter activity">
+        {[["all", "All"], ["merge", "Merge"], ["review", "Review"], ["blocked", "Blocked"], ["plan", "Plan"], ["config", "Config"]].map(([value, label]) =>
+          <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{label}</Button>)}
+      </div>
+      <div className="relative w-full sm:w-72">
+        <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search activity..." aria-label="Search activity" className="pl-9" />
+      </div>
     </div>
-    {!filtered.length ? <EmptyState title="No matching activity." detail="The selected filter has no matches in the bounded audit response." /> :
+    <p className="text-xs text-muted-foreground">{filtered.length} of {events.length} events shown</p>
+    {!filtered.length ? <EmptyState title="No matching activity." detail="Try a different filter or search term." /> :
       <Card><CardContent className="p-5"><div className="flex flex-col">{filtered.map((event, index) => <ActivityRow key={event.id} event={event} last={index === filtered.length - 1} />)}</div></CardContent></Card>}
   </div>
 }
@@ -614,10 +650,17 @@ function SettingsPanel({ repoId, config, isLoading, error, onRetry }: {
   onRetry: () => void
 }) {
   const [draft, setDraft] = useState("")
+  const [draftObj, setDraftObj] = useState<CanonicalQueueConfig | null>(null)
   const [validation, setValidation] = useState<{ valid: boolean; errors: string[] } | null>(null)
   const [parseError, setParseError] = useState("")
+  const [mode, setMode] = useState<"visual" | "json">("visual")
   useEffect(() => {
-    if (config) setDraft(JSON.stringify(config, null, 2))
+    if (config) {
+      setDraft(JSON.stringify(config, null, 2))
+      setDraftObj(config)
+      setParseError("")
+      setValidation(null)
+    }
   }, [config, repoId])
   const validate = useMutation({
     mutationFn: (candidate: CanonicalQueueConfig) => queueApi.validateConfig(repoId, candidate),
@@ -628,45 +671,137 @@ function SettingsPanel({ repoId, config, isLoading, error, onRetry }: {
     },
     onError: (reason) => toast.error(reason instanceof Error ? reason.message : "Configuration validation failed."),
   })
+  const applyObject = (next: CanonicalQueueConfig) => {
+    setDraftObj(next)
+    setDraft(JSON.stringify(next, null, 2))
+    setValidation(null)
+    setParseError("")
+  }
+  const applyJson = (value: string) => {
+    setDraft(value)
+    setValidation(null)
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (!isRecord(parsed)) { setParseError("Configuration must be a JSON object."); setDraftObj(null); return }
+      setParseError("")
+      setDraftObj(parsed as CanonicalQueueConfig)
+    } catch (reason) {
+      setParseError(reason instanceof Error ? reason.message : "Invalid JSON.")
+      setDraftObj(null)
+    }
+  }
+  const setField = (path: string[], value: unknown) => {
+    const base: any = structuredClone(draftObj ?? config ?? {})
+    let cur: any = base
+    for (let i = 0; i < path.length - 1; i++) { cur[path[i]] = { ...(cur[path[i]] ?? {}) }; cur = cur[path[i]] }
+    cur[path[path.length - 1]] = value
+    applyObject(base)
+  }
+  const get = (path: string[], fallback: any = undefined) => {
+    let cur: any = draftObj ?? config
+    for (const key of path) cur = cur?.[key]
+    return cur ?? fallback
+  }
+  const protectedPaths = Array.isArray(get(["protected","paths"], [])) ? get(["protected","paths"], []) as string[] : []
+  const nonFunctionalPaths = Array.isArray(get(["classification","nonFunctionalPaths"], [])) ? get(["classification","nonFunctionalPaths"], []) as string[] : []
+  const rules = Array.isArray(get(["autoMerge","rules"], [])) ? get(["autoMerge","rules"], []) as any[] : []
+
   return <div className="flex flex-col gap-6">
-    <PageHeading eyebrow="Rules and safety" title="Settings" description="Review the canonical backend configuration. Validation does not save or change it." />
+    <PageHeading eyebrow="Rules and safety" title="Settings" description="Review and validate the canonical backend configuration. Use the visual editor or raw JSON. Validation does not save changes." />
     {isLoading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={onRetry} /> : config && <>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileCode2 className="size-4" />Validate configuration JSON</CardTitle><p className="text-sm text-muted-foreground">Edit a local draft and validate its parsed JSON object against backend rules. There is no save endpoint.</p></CardHeader>
-          <CardContent>
-            <Textarea value={draft} onChange={(event) => { setDraft(event.target.value); setValidation(null); setParseError("") }} rows={20} className="font-mono text-xs" aria-label="Configuration JSON draft" />
+          <CardHeader className="gap-4 border-b">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base"><FileCode2 className="size-4" />Validate configuration</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">Edit visually or in raw JSON. Both views stay in sync.</p>
+              </div>
+              <div className="flex gap-1">
+                <Button size="sm" variant={mode === "visual" ? "secondary" : "ghost"} onClick={() => setMode("visual")}>Visual editor</Button>
+                <Button size="sm" variant={mode === "json" ? "secondary" : "ghost"} onClick={() => setMode("json")}>Raw JSON</Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-5">
+            {mode === "visual" ? <div className="flex flex-col gap-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium">Merge method</span>
+                  <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={String(get(["merge","method"], "squash"))} onChange={(e) => setField(["merge","method"], e.target.value)}>
+                    {["merge","squash","rebase"].map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                  <span className="text-xs text-muted-foreground">How approved PRs are merged.</span>
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium">Minimum approvals</span>
+                  <Input type="number" min={0} value={Number(get(["merge","minApprovals"], 0))} onChange={(e) => setField(["merge","minApprovals"], Number(e.target.value || 0))} />
+                  <span className="text-xs text-muted-foreground">Required for functional PRs.</span>
+                </label>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex items-center justify-between gap-3 rounded-md border p-3">
+                  <div><p className="text-sm font-medium">Require green checks</p><p className="text-xs text-muted-foreground">Block merge when checks fail.</p></div>
+                  <input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={Boolean(get(["merge","requireChecksGreen"], false))} onChange={(e) => setField(["merge","requireChecksGreen"], e.target.checked)} />
+                </label>
+                <label className="flex items-center justify-between gap-3 rounded-md border p-3">
+                  <div><p className="text-sm font-medium">Dry run</p><p className="text-xs text-muted-foreground">Evaluate without merging.</p></div>
+                  <input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={Boolean(get(["merge","dryRun"], false))} onChange={(e) => setField(["merge","dryRun"], e.target.checked)} />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium">LLM minimum confidence</span>
+                <Input type="number" min={0} max={1} step={0.01} value={Number(get(["llm","minConfidence"], 0))} onChange={(e) => setField(["llm","minConfidence"], Number(e.target.value || 0))} />
+                <span className="text-xs text-muted-foreground">Value between 0 and 1.</span>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium">Protected paths</span>
+                <Textarea rows={5} className="font-mono text-xs" value={protectedPaths.join("\n")} onChange={(e) => setField(["protected","paths"], e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))} placeholder="One path/glob per line" />
+                <span className="text-xs text-muted-foreground">One path or glob per line. These are treated as sensitive.</span>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium">Non-functional paths</span>
+                <Textarea rows={4} className="font-mono text-xs" value={nonFunctionalPaths.join("\n")} onChange={(e) => setField(["classification","nonFunctionalPaths"], e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))} placeholder="One path/glob per line" />
+                <span className="text-xs text-muted-foreground">One path or glob per line.</span>
+              </label>
+              <div className="rounded-md border bg-muted/30 p-3">
+                <p className="text-sm font-medium">Auto-merge rules</p>
+                <p className="mt-1 text-xs text-muted-foreground">{rules.length ? `${rules.length} rule(s) configured. Edit full rule details in Raw JSON.` : "No rules returned."}</p>
+                {rules.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{rules.map((r: any, i: number) => <Badge key={String(r.id ?? i)} variant="secondary" className="font-mono">{String(r.id ?? `rule-${i + 1}`)} · {String(r.action ?? "unknown")}</Badge>)}</div>}
+              </div>
+            </div>
+            : <div>
+                <Textarea value={draft} onChange={(event) => applyJson(event.target.value)} rows={24} className="font-mono text-xs" aria-label="Configuration JSON draft" />
+                <p className="mt-2 text-xs text-muted-foreground">Edits here update the visual editor when the JSON is valid.</p>
+              </div>}
             {parseError && <p role="alert" className="mt-3 text-sm text-destructive">{parseError}</p>}
             {validation && <div className={`mt-3 rounded-md border p-3 text-sm ${validation.valid ? "border-emerald-600/30 bg-emerald-600/5" : "border-destructive/30 bg-destructive/5"}`}>
               <p className="font-medium">{validation.valid ? "Configuration is valid." : "Configuration errors"}</p>
               {validation.errors.map((message, index) => <p key={`${index}-${message}`} className="mt-1 text-muted-foreground">{message}</p>)}
             </div>}
-            <div className="mt-3 flex justify-end"><Button disabled={validate.isPending} onClick={() => {
-              try {
-                const candidate: unknown = JSON.parse(draft)
-                if (!isRecord(candidate)) {
-                  setParseError("Configuration must be a JSON object.")
-                  return
-                }
-                setParseError("")
-                validate.mutate(candidate)
-              } catch (reason) {
-                setParseError(reason instanceof Error ? reason.message : "Invalid JSON.")
-              }
-            }}>{validate.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Validate draft</Button></div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">Validates against backend rules only. No save endpoint.</p>
+              <Button disabled={validate.isPending} onClick={() => {
+                try {
+                  const candidate: unknown = JSON.parse(draft)
+                  if (!isRecord(candidate)) { setParseError("Configuration must be a JSON object."); return }
+                  setParseError(""); validate.mutate(candidate as CanonicalQueueConfig)
+                } catch (reason) { setParseError(reason instanceof Error ? reason.message : "Invalid JSON.") }
+              }}>{validate.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Validate draft</Button>
+            </div>
           </CardContent>
         </Card>
         <div className="flex flex-col gap-5">
-          <Card><CardHeader><CardTitle className="text-base">Merge behavior</CardTitle></CardHeader><CardContent className="flex flex-col gap-3 text-sm">
-            <p>Method: <strong>{config.merge?.method ?? "Unavailable"}</strong></p>
-            <p>Require green checks: <strong>{displayBoolean(config.merge?.requireChecksGreen)}</strong></p>
-            <p>Functional PR minimum approvals: <strong>{config.merge?.minApprovals ?? "Unavailable"}</strong></p>
-            <p>Dry run: <strong>{displayBoolean(config.merge?.dryRun)}</strong></p>
+          <Card><CardHeader><CardTitle className="text-base">Current values</CardTitle></CardHeader><CardContent className="flex flex-col gap-3 text-sm">
+            <p>Method: <strong>{String(get(["merge","method"], "Unavailable"))}</strong></p>
+            <p>Require green checks: <strong>{displayBoolean(get(["merge","requireChecksGreen"]))}</strong></p>
+            <p>Functional PR minimum approvals: <strong>{String(get(["merge","minApprovals"], "Unavailable"))}</strong></p>
+            <p>Dry run: <strong>{displayBoolean(get(["merge","dryRun"]))}</strong></p>
             <p className="text-xs text-muted-foreground">This approval count applies to functional PRs. Non-functional auto-merge skips this app-level approval gate, but GitHub branch protection can still require approvals. Settings are read only here.</p>
           </CardContent></Card>
           <Card><CardHeader><CardTitle className="text-base">Protected paths</CardTitle></CardHeader><CardContent>
-            {config.protected?.paths?.length
-              ? <div className="flex flex-wrap gap-2">{config.protected.paths.map((path) => <Badge key={path} variant="secondary" className="font-mono">{path}</Badge>)}</div>
+            {protectedPaths.length
+              ? <div className="flex flex-wrap gap-2">{protectedPaths.map((path) => <Badge key={path} variant="secondary" className="font-mono">{path}</Badge>)}</div>
               : <p className="text-sm text-muted-foreground">No protected paths were returned.</p>}
           </CardContent></Card>
         </div>
@@ -841,9 +976,11 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant={destructive ? "destructive" : status === "AWAITING_REVIEW" ? "outline" : "secondary"}>{status.replaceAll("_", " ")}</Badge>
 }
 
-function matchesFilter(pr: QueuePullRequest, filter: "all" | "ready" | "review") {
-  if (filter === "ready") return pr.status === "AUTO_MERGE_APPROVED"
-  if (filter === "review") return pr.status === "AWAITING_REVIEW" || pr.status === "BLOCKED" || pr.status === "STALE"
+function matchesFilter(pr: QueuePullRequest, filter: "all" | "ready" | "review", reviews: ReviewItem[]) {
+  if (filter === "ready") return READY_STATUSES.has(pr.status)
+  if (filter === "review") {
+    return REVIEW_STATUSES.has(pr.status) || reviews.some((item) => item.status === "open" && item.prId === pr.id && item.queue !== "PLAN")
+  }
   return true
 }
 

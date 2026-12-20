@@ -14,6 +14,7 @@ import {
   Video,
   Settings,
   HelpCircle,
+  BookOpen,
   ChevronDown,
   Home,
   ShoppingCart,
@@ -66,6 +67,7 @@ import {
   History,
 } from "lucide-react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 
@@ -103,19 +105,19 @@ const queueMenuData: MenuSection[] = [
     label: "Overview",
     items: [
       { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: Home },
-      { id: "analytics", label: "Analytics", href: "/dashboard#analytics", icon: BarChart2 },
-      { id: "organization", label: "Organization", href: "/dashboard", icon: Building2 },
-      { id: "projects", label: "Projects", href: "/dashboard#queue", icon: Folder },
+      { id: "analytics", label: "Analytics", href: "/analytics", icon: BarChart2 },
+      { id: "organization", label: "Organization", href: "/organization", icon: Building2 },
+      { id: "projects", label: "Projects", href: "/projects", icon: Folder },
     ],
   },
   {
     id: "pull-requests",
     label: "Pull request workflow",
     items: [
-      { id: "queue", label: "Merge queue", href: "/dashboard#queue", icon: GitPullRequest },
-      { id: "pull-requests", label: "Pull requests", href: "/dashboard#queue", icon: GitBranch },
-      { id: "conflicts", label: "Conflict map", href: "/dashboard#conflicts", icon: Activity },
-      { id: "activity", label: "Activity log", href: "/dashboard#activity", icon: History },
+      { id: "queue", label: "Merge queue", href: "/queue", icon: GitPullRequest },
+      { id: "pull-requests", label: "Pull requests", href: "/pull-requests", icon: GitBranch },
+      { id: "conflicts", label: "Conflict map", href: "/conflicts", icon: Activity },
+      { id: "activity", label: "Activity log", href: "/activity", icon: History },
     ],
   },
 ]
@@ -747,6 +749,7 @@ const menuData: MenuSection[] = [
 ]
 
 export default function Sidebar() {
+  const pathname = usePathname()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [menuState, setMenuState] = useState<MenuState>("full")
   const [isHovered, setIsHovered] = useState(false)
@@ -851,54 +854,33 @@ export default function Sidebar() {
     const hasChildren = item.children && item.children.length > 0
     const showText = menuState === "full" || (menuState === "collapsed" && isHovered) || (isMobile && isMobileMenuOpen)
     const showExpandIcon = hasChildren && showText
-
+    const isActive = !!item.href && (pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/")))
     const paddingLeft = level === 0 ? "px-3" : level === 1 ? "pl-8 pr-3" : "pl-12 pr-3"
 
     const content = (
       <div
         className={cn(
-          "flex items-center py-2 text-sm rounded-md transition-colors sidebar-menu-item hover:bg-gray-50 dark:hover:bg-[#1F1F23] relative group cursor-pointer",
+          "flex items-center py-2 text-sm rounded-md transition-colors sidebar-menu-item relative group cursor-pointer",
+          isActive ? "bg-primary/10 text-primary dark:bg-primary/15" : "hover:bg-gray-50 dark:hover:bg-[#1F1F23]",
           paddingLeft,
         )}
         onClick={() => {
-          if (hasChildren) {
-            toggleExpanded(itemId)
-          } else if (item.href) {
-            // Navigate to the href
-            window.location.href = item.href
-            handleNavigation()
-          }
+          if (hasChildren) toggleExpanded(itemId)
+          else if (item.href) handleNavigation()
         }}
         title={menuState === "collapsed" && !isHovered && !isMobile ? item.label : undefined}
       >
-        {item.icon ? <item.icon className="h-4 w-4 flex-shrink-0 sidebar-menu-icon" /> : null}
-
+        {item.icon ? <item.icon className={cn("h-4 w-4 flex-shrink-0 sidebar-menu-icon", isActive && "text-primary")} /> : null}
         {showText && (
           <>
-            <span className="ml-3 flex-1 transition-opacity duration-200 sidebar-menu-text">{item.label}</span>
-
-            {/* Badges and indicators */}
+            <span className={cn("ml-3 flex-1 transition-opacity duration-200 sidebar-menu-text", isActive && "font-medium text-primary")}>{item.label}</span>
             <div className="flex items-center space-x-1">
-              {item.isNew && (
-                <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 rounded-full">
-                  New
-                </span>
-              )}
-              {item.badge && (
-                <span className="px-1.5 py-0.5 text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">
-                  {item.badge}
-                </span>
-              )}
-              {showExpandIcon && (
-                <ChevronDown
-                  className={cn("h-3 w-3 transition-transform duration-200", isExpanded ? "rotate-180" : "rotate-0")}
-                />
-              )}
+              {item.isNew && <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 rounded-full">New</span>}
+              {item.badge && <span className="px-1.5 py-0.5 text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">{item.badge}</span>}
+              {showExpandIcon && <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", isExpanded ? "rotate-180" : "rotate-0")} />}
             </div>
           </>
         )}
-
-        {/* Tooltip for collapsed state when not hovered and not mobile */}
         {menuState === "collapsed" && !isHovered && !isMobile && (
           <div className="absolute left-full ml-2 px-2 py-1 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50">
             {item.label}
@@ -910,7 +892,7 @@ export default function Sidebar() {
 
     return (
       <div>
-        {item.href && !hasChildren ? <Link href={item.href}>{content}</Link> : content}
+        {item.href && !hasChildren ? <Link href={item.href} onClick={handleNavigation}>{content}</Link> : content}
         {hasChildren && isExpanded && showText && (
           <div className="mt-1 space-y-1">
             {item.children!.map((child) => (
@@ -990,6 +972,7 @@ export default function Sidebar() {
 
             <div className="px-2 py-4 border-t border-gray-200 dark:border-[#27272A]">
               <div className="space-y-1">
+                <NavItem item={{ id: "docs", label: "Docs", href: "/docs", icon: BookOpen }} />
                 <NavItem item={{ id: "settings", label: "Settings", href: "/settings", icon: Settings }} />
                 <NavItem item={{ id: "help", label: "Help", href: "/help", icon: HelpCircle }} />
               </div>
@@ -1071,6 +1054,7 @@ export default function Sidebar() {
 
           <div className="px-2 py-4 border-t border-gray-200 dark:border-[#27272A]">
             <div className="space-y-1">
+              <NavItem item={{ id: "docs", label: "Docs", href: "/docs", icon: BookOpen }} />
               <NavItem item={{ id: "settings", label: "Settings", href: "/settings", icon: Settings }} />
               <NavItem item={{ id: "help", label: "Help", href: "/help", icon: HelpCircle }} />
             </div>
