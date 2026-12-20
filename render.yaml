@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: mergepilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/auth/session
+    autoDeploy: true
+    disk:
+      name: mergepilot-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: BACKEND_API_URL
+        value: http://127.0.0.1:3000
+      - key: DATABASE_URL
+        value: postgres://mergepilot:mergepilot@127.0.0.1:5432/mergepilot
+      - key: REDIS_URL
+        value: redis://127.0.0.1:6379
+      - key: GLOBAL_KILL_SWITCH
+        value: "false"
+      - key: NEXT_PUBLIC_ENABLE_MOCK_API
+        value: "false"
+      - key: AUTH_GITHUB_ID
+        sync: false
+      - key: AUTH_GITHUB_SECRET
+        sync: false
+      - key: AUTH_GITHUB_CALLBACK_URL
+        sync: false
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_PRIVATE_KEY
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_MAINTAINER_LOGINS
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false

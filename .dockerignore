@@ -1,0 +1,13 @@
+﻿node_modules
+**/node_modules
+**/.next
+**/dist
+.git
+.github
+**/*.tsbuildinfo
+tmp_patch.mjs
+tmp_patch.ps1
+.env
+backend/.env
+frontend/.env
+docker/README.md
