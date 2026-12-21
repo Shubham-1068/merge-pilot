@@ -42,10 +42,8 @@ export function ForgotForm() {
             <div className="space-y-6">
               {/* Mobile logo */}
               <div className="lg:hidden flex items-center justify-center mb-8">
-                <div className="w-12 h-12 bg-slate-900 rounded-lg flex items-center justify-center mr-3">
-                  <span className="text-white font-bold text-xl">C</span>
-                </div>
-                <h1 className="text-2xl font-bold text-slate-900">CMS Full Form</h1>
+                <img src="/logomp.png" alt="Merge Pilot logo" className="mr-3 h-12 w-12 rounded-lg object-contain" />
+                <h1 className="text-2xl font-bold text-slate-900">Merge Pilot</h1>
               </div>
 
               <div className="text-center lg:text-left">
@@ -91,10 +89,8 @@ export function ForgotForm() {
             <div className="space-y-6 text-center">
               {/* Mobile logo */}
               <div className="lg:hidden flex items-center justify-center mb-8">
-                <div className="w-12 h-12 bg-slate-900 rounded-lg flex items-center justify-center mr-3">
-                  <span className="text-white font-bold text-xl">C</span>
-                </div>
-                <h1 className="text-2xl font-bold text-slate-900">CMS Full Form</h1>
+                <img src="/logomp.png" alt="Merge Pilot logo" className="mr-3 h-12 w-12 rounded-lg object-contain" />
+                <h1 className="text-2xl font-bold text-slate-900">Merge Pilot</h1>
               </div>
 
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">

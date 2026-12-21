@@ -10,9 +10,7 @@ export function AuthBrandSection() {
       <div className="relative z-10 flex flex-col justify-center px-12 py-16 text-white">
         <div className="mb-8">
           <div className="flex items-center mb-6">
-            <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center mr-4">
-              <span className="text-slate-900 font-bold text-xl">M</span>
-            </div>
+            <img src="/logomp.png" alt="Merge Pilot logo" className="mr-4 h-12 w-12 rounded-lg bg-white object-contain p-1" />
             <h1 className="text-2xl font-bold">Merge Pilot</h1>
           </div>
           <h2 className="text-2xl font-bold mb-6 leading-tight">A clear view of every merge decision</h2>

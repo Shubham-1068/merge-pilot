@@ -1,6 +1,6 @@
 ﻿'use client'
 import Link from 'next/link'
-import { Menu, X, GitPullRequestArrow } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import React from 'react'
 
@@ -32,9 +32,7 @@ export const HeroHeader = () => {
           <div className="relative flex flex-wrap items-center justify-between gap-6 py-3 lg:gap-0 lg:py-4">
             <div className="flex w-full items-center justify-between gap-12 lg:w-auto">
               <Link href="/" aria-label="home" className="flex items-center space-x-2">
-                <div className="flex size-8 items-center justify-center rounded-md bg-foreground text-background">
-                  <GitPullRequestArrow className="size-4" />
-                </div>
+                <img src="/logomp.png" alt="Merge Pilot logo" className="size-8 rounded-md object-contain" />
                 <span className="font-mono text-sm font-semibold tracking-tight">Merge Pilot</span>
               </Link>
 

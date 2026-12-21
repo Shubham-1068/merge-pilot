@@ -8,8 +8,14 @@ import { Providers } from "@/app/providers"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Merge Pilot Â· PR Review & Merge Management",
-  description: "Review pull requests, resolve conflicts, and manage safe merge queues.",}
+  title: "Merge Pilot · PR Review & Merge Management",
+  description: "Review pull requests, resolve conflicts, and manage safe merge queues.",
+  icons: {
+    icon: "/logomp.png",
+    shortcut: "/logomp.png",
+    apple: "/logomp.png",
+  },
+}
 
 export default function RootLayout({
   children,

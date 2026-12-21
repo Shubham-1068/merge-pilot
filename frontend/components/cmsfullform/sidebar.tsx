@@ -62,7 +62,6 @@ import {
   TrendingDown,
   Puzzle,
   GitBranch,
-  GitMerge,
   GitPullRequest,
   History,
 } from "lucide-react"
@@ -933,19 +932,17 @@ export default function Sidebar() {
         >
           <div className="h-full flex flex-col">
             {/* Header */}
-            <div className="h-16 px-3 flex items-center border-b border-gray-200 dark:border-[#27272A]">
-              <Link
-                href="/dashboard"
-                className="flex items-center gap-3 w-full"
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-                  <GitMerge className="size-5" aria-hidden="true" />
-                </span>
-                <span className="text-lg font-semibold hover:cursor-pointer text-gray-900 dark:text-white">
-                  Merge Pilot
-                </span>
-              </Link>
-            </div>
+              <div className="h-16 px-3 flex items-center border-b border-gray-200 dark:border-[#27272A]">
+                <Link
+                  href="/dashboard"
+                  className="flex items-center gap-3 w-full"
+                >
+                  <img src="/logomp.png" alt="Merge Pilot logo" className="size-8 shrink-0 rounded-md object-contain" />
+                  <span className="text-lg font-semibold hover:cursor-pointer text-gray-900 dark:text-white">
+                    Merge Pilot
+                  </span>
+                </Link>
+              </div>
 
             <div
               className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 scrollbar-none"
@@ -1011,18 +1008,14 @@ export default function Sidebar() {
                 href="/dashboard"
                 className="flex items-center gap-3 w-full"
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-                  <GitMerge className="size-5" aria-hidden="true" />
-                </span>
+                <img src="/logomp.png" alt="Merge Pilot logo" className="size-8 shrink-0 rounded-md object-contain" />
                 <span className="text-lg font-semibold hover:cursor-pointer text-gray-900 dark:text-white transition-opacity duration-200">
                   Merge Pilot
                 </span>
               </Link>
             ) : (
               <div className="flex w-full justify-center">
-                <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
-                  <GitMerge className="size-5" aria-hidden="true" />
-                </span>
+                <img src="/logomp.png" alt="Merge Pilot logo" className="size-8 rounded-md object-contain" />
               </div>
             )}
           </div>

@@ -1,6 +1,5 @@
 ﻿import Link from 'next/link'
 import React from "react";
-import { GitPullRequestArrow } from 'lucide-react'
 
 const links = [
   { title: 'Features', href: '#features' },
@@ -15,9 +14,7 @@ export default function FooterSection() {
       <div className="mx-auto max-w-5xl px-6">
         <Link href="/" aria-label="go home" className="mx-auto block size-fit">
           <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-md bg-foreground text-background">
-              <GitPullRequestArrow className="size-4" />
-            </div>
+            <img src="/logomp.png" alt="Merge Pilot logo" className="size-8 rounded-md object-contain" />
             <span className="font-mono text-sm font-semibold tracking-tight">Merge Pilot</span>
           </div>
         </Link>
