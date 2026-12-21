@@ -12,7 +12,7 @@ function isAllowed(method: string, segments: string[]): boolean {
   const path = segments.join("/")
   if (method === "GET") {
     return path === "repos" ||
-      /^repos\/[A-Za-z0-9_-]+\/(queue|reviews|activity|config)$/.test(path) ||
+      /^repos\/[A-Za-z0-9_-]+\/(queue|auto-merges|reviews|activity|config)$/.test(path) ||
       /^prs\/[A-Za-z0-9_-]+(\/details|\/file)?$/.test(path)
   }
   if (method !== "POST") return false
