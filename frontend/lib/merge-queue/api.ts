@@ -246,6 +246,7 @@ export const queueApi = {
   merge(prId: string) {
     return request<{ merged: true; prId: string; headSha: string }>(`${prPath(prId)}/merge`, {
       method: "POST",
+      body: JSON.stringify({}),
     })
   },
   validateConfig(repoId: string, config: Record<string, unknown>) {
