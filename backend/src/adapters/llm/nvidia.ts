@@ -172,7 +172,9 @@ export class NvidiaAdapter implements LlmPort {
               const extractJson = (text: string): string => {
                 const fenced = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
                 if (fenced.startsWith('{') || fenced.startsWith('[')) return fenced;
-                const first = fenced.search(/[\[{]/);
+                const firstBrace = fenced.indexOf('{');
+                const firstBracket = fenced.indexOf('[');
+                const first = firstBrace < 0 ? firstBracket : firstBracket < 0 ? firstBrace : Math.min(firstBrace, firstBracket);
                 const last = Math.max(fenced.lastIndexOf('}'), fenced.lastIndexOf(']'));
                 return first >= 0 && last > first ? fenced.slice(first, last + 1) : fenced;
               };
