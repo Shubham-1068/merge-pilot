@@ -105,6 +105,7 @@ const queueMenuData: MenuSection[] = [
     items: [
       { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: Home },
       { id: "analytics", label: "Analytics", href: "/analytics", icon: BarChart2 },
+      { id: "accuracy", label: "Accuracy", href: "/accuracy", icon: Target },
       { id: "organization", label: "Organization", href: "/organization", icon: Building2 },
       { id: "projects", label: "Projects", href: "/projects", icon: Folder },
     ],
