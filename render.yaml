@@ -1,10 +1,10 @@
-services:
+﻿services:
   - type: web
     name: mergepilot
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/auth/session
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: NODE_ENV
