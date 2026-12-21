@@ -15,6 +15,18 @@ export class ClassifyPr {
 const sequenceOrderSchema=z.object({order:z.array(z.number().int())});
 const sequenceOrderJsonSchema={type:'object',properties:{order:{type:'array',items:{type:'integer'}}},required:['order'],additionalProperties:false};
 const safetyReviewSchema=z.preprocess((value)=>{
+ if(value&&typeof value==='object'&&!Array.isArray(value)){
+  const obj=value as Record<string,unknown>;
+  const rawVerdict=typeof obj.verdict==='string'?obj.verdict.toUpperCase():'';
+  const verdict=rawVerdict==='APPROVE'||rawVerdict==='REJECT'?rawVerdict:undefined;
+  if(verdict){
+   return {
+    verdict,
+    reason: typeof obj.reason==='string'&&obj.reason.trim()?obj.reason.trim().slice(0,80):verdict==='APPROVE'?'LLM approved.':'LLM rejected.',
+    confidence: typeof obj.confidence==='number'?obj.confidence:1,
+   };
+  }
+ }
  const text=typeof value==='string'?value:JSON.stringify(value??'');
  const approve=/\bAPPROVE\b/i.test(text);
  const reject=/\bREJECT\b/i.test(text);
@@ -40,7 +52,7 @@ export class EvaluateNonFunctional {
    if(user.length<=MAX_SAFETY_CONTEXT_CHARS&&pr.changedFiles.every(file=>Boolean(file.patch))){
     const model=conf.llm.models.safety||builtInConfig.llm.models.safety;
     try{
-     const result=await this.llm.complete({task:'safety',repoId:pr.repoId,promptVersion:'safety.v1',model,system:'',user,schema:safetyReviewSchema,maxTokens:256});
+     const result=await this.llm.complete({task:'safety',repoId:pr.repoId,promptVersion:'safety.v1',model,system:'',user,schema:safetyReviewSchema,maxTokens:48});
      safety={verdict:result.value.verdict,reasons:[result.value.reason]};confidence=result.value.confidence;safetyStatus='COMPLETED';safetyMetadata={model:result.model,tokens:result.tokens,cost:result.cost,latencyMs:result.latencyMs};
     }catch(error){
      if(!(error instanceof LlmGatewayError))throw error;

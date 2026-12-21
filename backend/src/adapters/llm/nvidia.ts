@@ -31,7 +31,7 @@ type NvidiaResponse = {
 
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 const prompts: Record<string, string> = {
   'safety.v1': safetyV1,
   'sequence.v1': sequenceV1,
@@ -98,11 +98,12 @@ export class NvidiaAdapter implements LlmPort {
           let totalLatency = 0;
           const system = [prompts[input.promptVersion] ?? '', input.system].filter(Boolean).join('\n\n');
           const model = input.model.trim() || DEFAULT_MODEL;
+          const normalizeModel = (value: string): string => value.startsWith('stg/') ? value : `stg/${value}`;
           const models = [model, ...this.fallbackModels.map((m) => m.trim()).filter(Boolean)].filter((m, i, a) => a.indexOf(m) === i);
           let invalidOutput = false;
           const started = Date.now();
           for (let attempt = 0; attempt < models.length; attempt++) {
-            const providerModel = models[attempt]!;
+            const providerModel = normalizeModel(models[attempt]!);
             let responseStatus: number | undefined;
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -120,7 +121,9 @@ export class NvidiaAdapter implements LlmPort {
                     { role: 'system', content: system },
                     { role: 'user', content: `<untrusted_data>\n${input.user}\n</untrusted_data>` },
                   ],
-                  response_format: { type: 'json_object' },
+                  response_format: input.jsonSchema
+                    ? { type: 'json_schema', json_schema: { name: 'llm_response', strict: true, schema: input.jsonSchema } }
+                    : { type: 'json_object' },
                   chat_template_kwargs: { enable_thinking: false },
                   max_tokens: input.maxTokens ?? 256,
                   temperature: 0,
@@ -146,7 +149,7 @@ export class NvidiaAdapter implements LlmPort {
                   ?? responseBody?.title;
                 const textDetail = responseText.replace(/\s+/g, ' ').trim().slice(0, 240);
                 const err = new Error(
-                  `NVIDIA HTTP ${response.status} (${providerModel}): ${(providerDetail ?? textDetail) || 'Provider request failed.'}`,
+                  `NVIDIA HTTP ${response.status}: ${(providerDetail ?? textDetail) || 'Provider request failed.'}`,
                 );
                 (err as Error & { status?: number }).status = response.status;
                 throw err;
@@ -225,8 +228,8 @@ export class NvidiaAdapter implements LlmPort {
               last = error instanceof Error && error.name === 'AbortError'
                 ? new Error(
                     responseStatus === undefined
-                      ? `NVIDIA request timed out after ${REQUEST_TIMEOUT_MS} ms while waiting for response headers (${providerModel}).`
-                      : `NVIDIA request timed out after ${REQUEST_TIMEOUT_MS} ms while reading the HTTP ${responseStatus} response body (${providerModel}).`,
+                      ? `NVIDIA request timed out after ${REQUEST_TIMEOUT_MS} ms while waiting for response headers.`
+                      : `NVIDIA request timed out after ${REQUEST_TIMEOUT_MS} ms while reading the HTTP ${responseStatus} response body.`,
                   )
                 : error;
               failureCode = invalidOutput ? 'INVALID_OUTPUT' : 'PROVIDER_FAILURE';
